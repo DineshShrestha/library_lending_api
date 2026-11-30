@@ -5,6 +5,10 @@ defmodule LibraryLendingApiWeb.Router do
     plug :accepts, ["json"]
   end
 
+  pipeline :authenticated_api do
+    plug LibraryLendingApiWeb.Plugs.AuthenticateUser
+  end
+
   scope "/api", LibraryLendingApiWeb do
     pipe_through :api
 
@@ -14,5 +18,14 @@ defmodule LibraryLendingApiWeb.Router do
     get "/books", BookController, :index
     get "/books/:id", BookController, :show
     delete "/books/:id", BookController, :delete
+
+    post "/auth/register", AuthController, :create
+    post "/auth/login", AuthController, :login
+  end
+
+  scope "/api", LibraryLendingApiWeb do
+    pipe_through [:api, :authenticated_api]
+
+    get "/auth/me", AuthController, :me
   end
 end
