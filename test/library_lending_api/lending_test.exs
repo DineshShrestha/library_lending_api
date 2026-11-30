@@ -1,0 +1,67 @@
+defmodule LibraryLendingApi.LendingTest do
+  use LibraryLendingApi.DataCase
+
+  alias LibraryLendingApi.Accounts
+  alias LibraryLendingApi.Catalog
+  alias LibraryLendingApi.Lending
+
+  test "borrow_book/2 creates an active loan and reduce available copies" do
+    assert {:ok, user} =
+             Accounts.register_user(%{
+               name: "Dinesh",
+               email: "dinesh@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: " Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 2
+             })
+
+    assert {:ok, loan} = Lending.borrow_book(user, book.id)
+
+    assert loan.user_id == user.id
+    assert loan.book_id == book.id
+    assert loan.status == "active"
+    assert loan.borrowed_at != nil
+    assert loan.due_at != nil
+
+    updated_book = Catalog.get_book(book.id)
+
+    assert updated_book.available_copies == 1
+  end
+
+  test "borrow_book/2 rejects borrowing when no copies are available" do
+    assert {:ok, first_user} =
+             Accounts.register_user(%{
+               name: "First Member",
+               email: "first@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, second_user} =
+             Accounts.register_user(%{
+               name: "Second Member",
+               email: "second@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Programming Phoenix",
+               author: "Chris McCord",
+               isbn: "9781680502268",
+               total_copies: 1
+             })
+
+    assert {:ok, _loan} = Lending.borrow_book(first_user, book.id)
+    assert {:error, :book_unavailable} = Lending.borrow_book(second_user, book.id)
+
+    updated_book = Catalog.get_book(book.id)
+
+    assert updated_book.available_copies == 0
+  end
+end

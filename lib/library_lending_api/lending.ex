@@ -1,0 +1,65 @@
+defmodule LibraryLendingApi.Lending do
+  alias Ecto.Changeset
+
+  alias LibraryLendingApi.Accounts.User
+  alias LibraryLendingApi.Catalog.Book
+  alias LibraryLendingApi.Lending.Loan
+  alias LibraryLendingApi.Repo
+
+  def borrow_book(%User{} = user, book_id) do
+    Repo.transaction(fn ->
+      book = Repo.get(Book, book_id)
+
+      case book do
+        nil ->
+          Repo.rollback(:book_not_found)
+
+        %Book{available_copies: copies} = book
+        when copies > 0 ->
+          borrow_avalable_book(user, book)
+
+        _book ->
+          Repo.rollback(:book_unavailable)
+      end
+    end)
+  end
+
+  defp borrow_avalable_book(user, book) do
+    update_result =
+      book
+      |> Changeset.change(available_copies: book.available_copies - 1)
+      |> Repo.update()
+
+    case update_result do
+      {:ok, _updated_book} -> create_loan(user, book)
+      {:error, changeset} -> Repo.rollback(changeset)
+    end
+  end
+
+  defp create_loan(user, book) do
+    borrowed_at =
+      DateTime.utc_now()
+      |> DateTime.truncate(:second)
+
+    due_at =
+      DateTime.add(borrowed_at, 14 * 24 * 60 * 60, :second)
+
+    attrs = %{
+      user_id: user.id,
+      book_id: book.id,
+      status: "active",
+      borrowed_at: borrowed_at,
+      due_at: due_at
+    }
+
+    result =
+      %Loan{}
+      |> Loan.borrow_changeset(attrs)
+      |> Repo.insert()
+
+    case result do
+      {:ok, loan} -> loan
+      {:error, changeset} -> Repo.rollback(changeset)
+    end
+  end
+end
