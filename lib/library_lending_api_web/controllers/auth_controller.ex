@@ -62,4 +62,17 @@ defmodule LibraryLendingApiWeb.AuthController do
         })
     end
   end
+
+  def me(conn, _params) do
+    current_user = conn.assigns.current_user
+
+    json(conn, %{
+      data: %{
+        id: current_user.id,
+        name: current_user.name,
+        email: current_user.email,
+        role: current_user.role
+      }
+    })
+  end
 end
