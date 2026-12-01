@@ -75,4 +75,76 @@ defmodule LibraryLendingApi.Lending do
 
     Repo.all(query)
   end
+
+  def return_book(%User{id: user_id}, loan_id) do
+    Repo.transaction(fn ->
+      loan = get_user_loan_for_update(user_id, loan_id)
+
+      case loan do
+        nil ->
+          Repo.rollback(:loan_not_found)
+
+        %Loan{status: "active"} = loan ->
+          return_active_loan(loan)
+
+        _loan ->
+          Repo.rollback(:loan_not_returnable)
+      end
+    end)
+  end
+
+  defp get_user_loan_for_update(user_id, loan_id) do
+    query =
+      from loan in Loan,
+        where:
+          loan.id == ^loan_id and
+            loan.user_id == ^user_id,
+        lock: "FOR UPDATE"
+
+    Repo.one(query)
+  end
+
+  defp return_active_loan(loan) do
+    book = get_book_for_update(loan.book_id)
+
+    case book do
+      nil ->
+        Repo.rollback(:book_not_found)
+
+      book ->
+        update_returned_loan_and_book(loan, book)
+    end
+  end
+
+  defp update_returned_loan_and_book(loan, book) do
+    returned_at = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    loan_result =
+      loan
+      |> Changeset.change(
+        status: "returned",
+        returned_at: returned_at
+      )
+      |> Repo.update()
+
+    case loan_result do
+      {:ok, returned_loan} -> restore_available_copies(returned_loan, book)
+      {:error, changeset} -> Repo.rollback(changeset)
+    end
+  end
+
+  defp restore_available_copies(returned_loan, book) do
+    book_result =
+      book
+      |> Changeset.change(available_copies: book.available_copies + 1)
+      |> Repo.update()
+
+    case book_result do
+      {:ok, _updated_book} ->
+        returned_loan
+
+      {:error, changeset} ->
+        Repo.rollback(changeset)
+    end
+  end
 end
