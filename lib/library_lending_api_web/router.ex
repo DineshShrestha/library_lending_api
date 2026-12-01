@@ -27,5 +27,7 @@ defmodule LibraryLendingApiWeb.Router do
     pipe_through [:api, :authenticated_api]
 
     get "/auth/me", AuthController, :me
+    post "/loans", LoanController, :create
+    get "/loans", LoanController, :index
   end
 end

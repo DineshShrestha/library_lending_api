@@ -1,6 +1,6 @@
 defmodule LibraryLendingApi.Lending do
   alias Ecto.Changeset
-
+  import Ecto.Query
   alias LibraryLendingApi.Accounts.User
   alias LibraryLendingApi.Catalog.Book
   alias LibraryLendingApi.Lending.Loan
@@ -8,7 +8,7 @@ defmodule LibraryLendingApi.Lending do
 
   def borrow_book(%User{} = user, book_id) do
     Repo.transaction(fn ->
-      book = Repo.get(Book, book_id)
+      book = get_book_for_update(book_id)
 
       case book do
         nil ->
@@ -61,5 +61,18 @@ defmodule LibraryLendingApi.Lending do
       {:ok, loan} -> loan
       {:error, changeset} -> Repo.rollback(changeset)
     end
+  end
+
+  defp get_book_for_update(book_id) do
+    from(book in Book, where: book.id == ^book_id, lock: "FOR UPDATE") |> Repo.one()
+  end
+
+  def list_user_loans(%User{id: user_id}) do
+    query =
+      from loan in Loan,
+        where: loan.user_id == ^user_id,
+        order_by: [asc: loan.id]
+
+    Repo.all(query)
   end
 end

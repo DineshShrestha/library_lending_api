@@ -64,4 +64,42 @@ defmodule LibraryLendingApi.LendingTest do
 
     assert updated_book.available_copies == 0
   end
+
+  test "list_user_loans/1 returns only the user's loans" do
+    assert {:ok, first_user} =
+             Accounts.register_user(%{
+               name: "First Member",
+               email: "first@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, second_user} =
+             Accounts.register_user(%{
+               name: "Second Member",
+               email: "second@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, first_book} =
+             Catalog.create_book(%{
+               title: "Elixir in action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, second_book} =
+             Catalog.create_book(%{
+               title: "Programming Phoenix",
+               author: "Chris McCord",
+               isbn: "9781680502268",
+               total_copies: 1
+             })
+
+    assert {:ok, owned_loan} = Lending.borrow_book(first_user, first_book.id)
+    assert {:ok, _other_loan} = Lending.borrow_book(second_user, second_book.id)
+
+    loans = Lending.list_user_loans(first_user)
+    assert Enum.map(loans, & &1.id) == [owned_loan.id]
+  end
 end
