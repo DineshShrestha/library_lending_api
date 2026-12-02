@@ -29,5 +29,6 @@ defmodule LibraryLendingApiWeb.Router do
     get "/auth/me", AuthController, :me
     post "/loans", LoanController, :create
     get "/loans", LoanController, :index
+    post "/loans/:id/return", LoanController, :return_book
   end
 end

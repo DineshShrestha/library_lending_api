@@ -69,4 +69,31 @@ defmodule LibraryLendingApiWeb.LoanController do
 
     json(conn, %{data: data})
   end
+
+  def return_book(conn, %{"id" => loan_id}) do
+    current_user = conn.assigns.current_user
+
+    result = Lending.return_book(current_user, loan_id)
+
+    case result do
+      {:ok, returned_loan} ->
+        json(conn, %{
+          data: %{
+            id: returned_loan.id,
+            book_id: returned_loan.book_id,
+            status: returned_loan.status,
+            returned_at: returned_loan.returned_at
+          }
+        })
+
+      {:error, _reason} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{
+          errors: %{
+            detail: "Loan could not be created"
+          }
+        })
+    end
+  end
 end

@@ -104,4 +104,54 @@ defmodule LibraryLendingApiWeb.LoanControllerTest do
 
     assert Enum.map(loans, & &1["id"]) == [owned_loan.id]
   end
+
+  test "POST /api/loans/:id/return returns 401 without authentication", %{conn: conn} do
+    conn = post(conn, ~p"/api/loans/9999/return")
+
+    assert %{
+             "errors" => %{
+               "detail" => "Unauthorized"
+             }
+           } = json_response(conn, 401)
+
+    assert conn.halted
+  end
+
+  test "POST /api/loans/:id/return returns an owned active loan", %{conn: conn} do
+    assert {:ok, user} =
+             Accounts.register_user(%{
+               name: "Dinesh",
+               email: "dinesh@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, loan} = Lending.borrow_book(user, book.id)
+
+    token =
+      user
+      |> Accounts.generate_user_session_token()
+      |> Base.url_encode64(padding: false)
+
+    conn =
+      conn
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post(~p"/api/loans/#{loan.id}/return")
+
+    assert %{
+             "data" => %{
+               "id" => returned_loan_id,
+               "status" => "returned"
+             }
+           } = json_response(conn, 200)
+
+    assert returned_loan_id == loan.id
+  end
 end
