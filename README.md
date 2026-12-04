@@ -1,18 +1,24 @@
-# LibraryLendingApi
+## Local demo: borrow and return a book
 
-To start your Phoenix server:
+Start PostgreSQL, run `mix setup`, then run `mix phx.server`. The examples use `http://localhost:4000`.
 
-* Run `mix setup` to install and setup dependencies
-* Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+1. Register a local demo account with `POST /api/auth/register`. Send a `user` object containing `name`, `email`, and `password`. Expect **201**.
+2. Log in with `POST /api/auth/login`. Send `email` and `password` in a `credentials` object. Expect **200**. Keep the returned `data.token` private and use it as your bearer token.
+3. In a second terminal, start `iex -S mix`. Create a book with one copy using a fresh ISBN:
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+   ```elixir
+   {:ok, book} = LibraryLendingApi.Catalog.create_book(%{
+     title: "Demo Book",
+     author: "Demo Author",
+     isbn: "9781617295027",
+     total_copies: 1
+   })
+   book.id
+   ```
 
-Ready to run in production? Please [check our deployment guides](https://phoenix.hexdocs.pm/deployment.html).
+4. Send `POST /api/loans` with `Authorization: Bearer <token>` and JSON `{"loan":{"book_id":1}}`. Replace `1` with your **book ID**. Expect **201** and an `"active"` loan. Save the returned `data.id` as the **loan ID**.
+5. Send `POST /api/loans/<loan_id>/return` with the same bearer token. Expect **200** and `"status": "returned"`. A second return of the same loan gives **422** and does not add another copy.
 
-## Learn more
+Use `LibraryLendingApi.Repo.reload!(book).available_copies` in IEx to check the inventory: **1 before borrowing → 0 after borrowing → 1 after returning**.
 
-* Official website: https://www.phoenixframework.org/
-* Guides: https://phoenix.hexdocs.pm/overview.html
-* Docs: https://phoenix.hexdocs.pm
-* Forum: https://elixirforum.com/c/phoenix-forum
-* Source: https://github.com/phoenixframework/phoenix
+Run `mix test` to verify the API and its edge cases.
