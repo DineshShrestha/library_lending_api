@@ -91,7 +91,7 @@ defmodule LibraryLendingApiWeb.LoanController do
         |> put_status(:unprocessable_entity)
         |> json(%{
           errors: %{
-            detail: "Loan could not be created"
+            detail: "Loan could not be returned"
           }
         })
     end

@@ -154,4 +154,48 @@ defmodule LibraryLendingApiWeb.LoanControllerTest do
 
     assert returned_loan_id == loan.id
   end
+
+  test "POST /api/loans/:id/return rejects a second return without adding an extra copy", %{
+    conn: conn
+  } do
+    assert {:ok, user} =
+             Accounts.register_user(%{
+               name: "Dinesh",
+               email: "dinesh@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, loan} = Lending.borrow_book(user, book.id)
+
+    token =
+      user
+      |> Accounts.generate_user_session_token()
+      |> Base.url_encode64(padding: false)
+
+    first_conn =
+      conn
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post(~p"/api/loans/#{loan.id}/return")
+
+    assert first_conn.status == 200
+
+    second_conn =
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post(~p"/api/loans/#{loan.id}/return")
+
+    assert json_response(second_conn, 422)["errors"]["detail"] == "Loan could not be returned"
+
+    book_after = LibraryLendingApi.Repo.reload!(book)
+
+    assert book_after.available_copies == 1
+  end
 end
