@@ -47,6 +47,57 @@ defmodule LibraryLendingApiWeb.RerservationTest do
     assert user_id == member.id
   end
 
+  test "POST /api/reservations rejects a second return without adding an extra copy", %{
+    conn: conn
+  } do
+    {:ok, borrower} =
+      Accounts.register_user(%{
+        name: "Borrower",
+        email: "borrower@example.com",
+        password: "password123"
+      })
+
+    assert {:ok, member} =
+             Accounts.register_user(%{
+               name: "Reserving Member",
+               email: "reserving-member@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, _loan} = Lending.borrow_book(borrower, book.id)
+
+    token =
+      member
+      |> Accounts.generate_user_session_token()
+      |> Base.url_encode64(padding: false)
+
+    first_conn =
+      conn
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post("/api/reservations", %{"reservation" => %{"book_id" => book.id}})
+
+    second_conn =
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post("/api/reservations", %{"reservation" => %{"book_id" => book.id}})
+
+    assert %{"errors" => %{"detail" => "You already reserved this book"}} =
+             json_response(second_conn, 409)
+
+    book_after = LibraryLendingApi.Repo.reload!(book)
+
+    assert first_conn.status == 201
+    assert book_after.available_copies == 0
+  end
+
   test "POST /api/reservations rejects a book with an available copy", %{conn: conn} do
     assert {:ok, member} =
              Accounts.register_user(%{
@@ -82,22 +133,24 @@ defmodule LibraryLendingApiWeb.RerservationTest do
 
     assert conn.status == 401
   end
+
   test "POST /api/reservations rejects an invalid book ID", %{conn: conn} do
-    {:ok, member} = Accounts.register_user(%{
+    {:ok, member} =
+      Accounts.register_user(%{
         name: "Reserving Member",
-             email: "reserving-member@example.com",
-             password: "password123"
-    })
+        email: "reserving-member@example.com",
+        password: "password123"
+      })
 
     token =
-    member
-    |> Accounts.generate_user_session_token()
-    |> Base.url_encode64(padding: false)
+      member
+      |> Accounts.generate_user_session_token()
+      |> Base.url_encode64(padding: false)
 
-    conn = 
-        conn
-        |> put_req_header("authorization", "Bearer #{token}")
-        |> post("/api/reservations", %{"reservation" => %{"book_id" => "abc"}})
+    conn =
+      conn
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post("/api/reservations", %{"reservation" => %{"book_id" => "abc"}})
 
     assert conn.status == 400
   end

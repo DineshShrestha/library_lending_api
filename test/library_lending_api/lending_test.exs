@@ -192,4 +192,34 @@ defmodule LibraryLendingApi.LendingTest do
              )
            )
   end
+
+  test "reserve_book/2 rejects a duplicate reservation" do
+    {:ok, first_user} =
+      Accounts.register_user(%{
+        name: "First Member",
+        email: "first@example.com",
+        password: "password123"
+      })
+
+    {:ok, book} =
+      Catalog.create_book(%{
+        title: "Elixir in Action",
+        author: "Sasa Juric",
+        isbn: "9781617295027",
+        total_copies: 1
+      })
+
+    {:ok, second_user} =
+      Accounts.register_user(%{
+        name: "Second Member",
+        email: "second@example.com",
+        password: "password123"
+      })
+
+    assert {:ok, _loan} = Lending.borrow_book(first_user, book.id)
+    assert LibraryLendingApi.Repo.reload!(book).available_copies == 0
+    assert {:ok, _reservation} = Lending.reserve_book(second_user, book.id)
+    assert {:error, :already_reserved} = Lending.reserve_book(second_user, book.id)
+    assert LibraryLendingApi.Repo.reload!(book).available_copies == 0
+  end
 end

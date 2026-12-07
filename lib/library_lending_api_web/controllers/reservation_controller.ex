@@ -3,7 +3,8 @@ defmodule LibraryLendingApiWeb.ReservationController do
 
   alias LibraryLendingApi.Lending
 
-  def create(conn, %{"reservation" => %{"book_id" => book_id}}) when is_integer(book_id) and book_id > 0 do
+  def create(conn, %{"reservation" => %{"book_id" => book_id}})
+      when is_integer(book_id) and book_id > 0 do
     user = conn.assigns.current_user
 
     case Lending.reserve_book(user, book_id) do
@@ -26,6 +27,11 @@ defmodule LibraryLendingApiWeb.ReservationController do
             detail: "Book not found"
           }
         })
+
+      {:error, :already_reserved} ->
+        conn
+        |> put_status(409)
+        |> json(%{errors: %{detail: "You already reserved this book"}})
 
       {:error, _reason} ->
         conn

@@ -159,8 +159,25 @@ defmodule LibraryLendingApi.Lending do
           attrs = %{user_id: user_id, book_id: book_id}
 
           case %Reservation{} |> Reservation.changeset(attrs) |> Repo.insert() do
-            {:ok, reservation} -> reservation
-            {:error, changeset} -> Repo.rollback(changeset)
+            {:ok, reservation} ->
+              reservation
+
+            {:error, changeset} ->
+              duplicate? =
+                Enum.any?(changeset.errors, fn
+                  {:book_id, {_message, opts}} ->
+                    opts[:constraint] == :unique and
+                      opts[:constraint_name] == "reservations_user_id_book_id_index"
+
+                  _ ->
+                    false
+                end)
+
+              if duplicate? do
+                Repo.rollback(:already_reserved)
+              else
+                Repo.rollback(changeset)
+              end
           end
 
         %Book{} ->

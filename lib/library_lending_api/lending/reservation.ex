@@ -15,5 +15,6 @@ defmodule LibraryLendingApi.Lending.Reservation do
     |> validate_required([:user_id, :book_id])
     |> assoc_constraint(:book)
     |> assoc_constraint(:user)
+    |> unique_constraint(:book_id, name: :reservations_user_id_book_id_index)
   end
 end
