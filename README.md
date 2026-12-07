@@ -22,3 +22,19 @@ Start PostgreSQL, run `mix setup`, then run `mix phx.server`. The examples use `
 Use `LibraryLendingApi.Repo.reload!(book).available_copies` in IEx to check the inventory: **1 before borrowing → 0 after borrowing → 1 after returning**.
 
 Run `mix test` to verify the API and its edge cases.
+
+## Reservations demo
+
+1. Start the app with `mix phx.server`.
+2. Have one member borrow the only copy of a book. Set `BOOK_ID` to that book's ID, not the loan ID.
+3. Log in as a different member and store their session token locally as `MEMBER_TOKEN`.
+4. Run this request twice without returning the loan between requests:
+
+```bash
+curl -i http://localhost:4000/api/reservations \
+  -H "Authorization: Bearer $MEMBER_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"reservation\":{\"book_id\":$BOOK_ID}}"
+```
+
+The first request returns **201 Created** with the reservation ID, book ID, and member ID. The second returns **409 Conflict** with `"You already reserved this book"`. Reserving does not change available copies.
