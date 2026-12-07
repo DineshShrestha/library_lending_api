@@ -155,6 +155,47 @@ defmodule LibraryLendingApiWeb.LoanControllerTest do
     assert returned_loan_id == loan.id
   end
 
+  test "POST /api/loans/:id/return includes the overdue fine", %{conn: conn} do
+    assert {:ok, user} =
+             Accounts.register_user(%{
+               name: "Dinesh",
+               email: "dinesh@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, loan} = Lending.borrow_book(user, book.id)
+
+    token =
+      user
+      |> Accounts.generate_user_session_token()
+      |> Base.url_encode64(padding: false)
+
+    due_at =
+      DateTime.utc_now()
+      |> DateTime.truncate(:second)
+      |> DateTime.add(-90_000, :second)
+
+    loan
+    |> Ecto.Changeset.change(due_at: due_at)
+    |> LibraryLendingApi.Repo.update!()
+
+    conn =
+      conn
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> post(~p"/api/loans/#{loan.id}/return")
+
+    assert LibraryLendingApi.Repo.reload!(loan).fine_cents == 400
+    assert json_response(conn, 200)["data"]["fine_cents"] == 400
+  end
+
   test "POST /api/loans/:id/return rejects a second return without adding an extra copy", %{
     conn: conn
   } do

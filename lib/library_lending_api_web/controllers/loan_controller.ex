@@ -82,7 +82,8 @@ defmodule LibraryLendingApiWeb.LoanController do
             id: returned_loan.id,
             book_id: returned_loan.book_id,
             status: returned_loan.status,
-            returned_at: returned_loan.returned_at
+            returned_at: returned_loan.returned_at,
+            fine_cents: returned_loan.fine_cents
           }
         })
 
