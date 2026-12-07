@@ -222,4 +222,36 @@ defmodule LibraryLendingApi.LendingTest do
     assert {:error, :already_reserved} = Lending.reserve_book(second_user, book.id)
     assert LibraryLendingApi.Repo.reload!(book).available_copies == 0
   end
+
+  test "return_book/2 saves the overdue fine and restores a copy" do
+    alias LibraryLendingApi.Repo
+
+    assert {:ok, user} =
+             Accounts.register_user(%{
+               name: "Dinesh",
+               email: "dinesh@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: " Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, loan} = Lending.borrow_book(user, book.id)
+    assert Repo.reload!(book).available_copies == 0
+
+    due_at =
+      DateTime.utc_now()
+      |> DateTime.truncate(:second)
+      |> DateTime.add(-25 * 60 * 60, :second)
+
+    loan = loan |> Ecto.Changeset.change(due_at: due_at) |> Repo.update!()
+    assert {:ok, _returned_loan} = Lending.return_book(user, loan.id)
+    assert Map.fetch!(Repo.reload!(loan), :fine_cents) == 400
+    assert Repo.reload!(book).available_copies == 1
+  end
 end

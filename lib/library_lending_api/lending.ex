@@ -4,6 +4,7 @@ defmodule LibraryLendingApi.Lending do
   alias LibraryLendingApi.Accounts.User
   alias LibraryLendingApi.Catalog.Book
   alias LibraryLendingApi.Lending.Loan
+  alias LibraryLendingApi.Lending.Fine
   alias LibraryLendingApi.Lending.Reservation
   alias LibraryLendingApi.Repo
 
@@ -120,12 +121,15 @@ defmodule LibraryLendingApi.Lending do
   defp update_returned_loan_and_book(loan, book) do
     returned_at = DateTime.utc_now() |> DateTime.truncate(:second)
 
+    attrs = %{
+      status: "returned",
+      returned_at: returned_at,
+      fine_cents: Fine.amount_cents(loan.due_at, returned_at)
+    }
+
     loan_result =
       loan
-      |> Changeset.change(
-        status: "returned",
-        returned_at: returned_at
-      )
+      |> Changeset.change(attrs)
       |> Repo.update()
 
     case loan_result do
