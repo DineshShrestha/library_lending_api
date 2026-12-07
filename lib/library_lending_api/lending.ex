@@ -4,6 +4,7 @@ defmodule LibraryLendingApi.Lending do
   alias LibraryLendingApi.Accounts.User
   alias LibraryLendingApi.Catalog.Book
   alias LibraryLendingApi.Lending.Loan
+  alias LibraryLendingApi.Lending.Reservation
   alias LibraryLendingApi.Repo
 
   def borrow_book(%User{} = user, book_id) do
@@ -146,5 +147,25 @@ defmodule LibraryLendingApi.Lending do
       {:error, changeset} ->
         Repo.rollback(changeset)
     end
+  end
+
+  def reserve_book(%User{id: user_id}, book_id) do
+    Repo.transaction(fn ->
+      case get_book_for_update(book_id) do
+        nil ->
+          Repo.rollback(:book_not_found)
+
+        %Book{available_copies: 0} ->
+          attrs = %{user_id: user_id, book_id: book_id}
+
+          case %Reservation{} |> Reservation.changeset(attrs) |> Repo.insert() do
+            {:ok, reservation} -> reservation
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
+
+        %Book{} ->
+          Repo.rollback(:book_available)
+      end
+    end)
   end
 end

@@ -133,4 +133,63 @@ defmodule LibraryLendingApi.LendingTest do
 
     assert updated_book.available_copies == 1
   end
+
+  test "reserve_book/2 saves a reservation without changing inventory" do
+    {:ok, first_user} =
+      Accounts.register_user(%{
+        name: "First Member",
+        email: "first@example.com",
+        password: "password123"
+      })
+
+    {:ok, second_user} =
+      Accounts.register_user(%{
+        name: "Second Member",
+        email: "second@example.com",
+        password: "password123"
+      })
+
+    {:ok, book} =
+      Catalog.create_book(%{
+        title: "Elixir in Action",
+        author: "Sasa Juric",
+        isbn: "9781617295027",
+        total_copies: 1
+      })
+
+    assert {:ok, _loan} = Lending.borrow_book(first_user, book.id)
+    assert LibraryLendingApi.Repo.reload!(book).available_copies == 0
+
+    assert {:ok, reseravation} = Lending.reserve_book(second_user, book.id)
+    saved = LibraryLendingApi.Repo.reload!(reseravation)
+    assert saved.user_id == second_user.id
+    assert saved.book_id == book.id
+    assert LibraryLendingApi.Repo.reload!(book).available_copies == 0
+  end
+
+  test "reserve_book/2 rejects a book with an available copy" do
+    {:ok, user} =
+      Accounts.register_user(%{
+        name: "First Member",
+        email: "first@example.com",
+        password: "password123"
+      })
+
+    {:ok, book} =
+      Catalog.create_book(%{
+        title: "Elixir in Action",
+        author: "Sasa Juric",
+        isbn: "9781617295027",
+        total_copies: 1
+      })
+
+    assert {:error, :book_available} = Lending.reserve_book(user, book.id)
+
+    assert is_nil(
+             LibraryLendingApi.Repo.get_by(LibraryLendingApi.Lending.Reservation,
+               user_id: user.id,
+               book_id: book.id
+             )
+           )
+  end
 end
