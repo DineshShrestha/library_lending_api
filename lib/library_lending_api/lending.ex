@@ -189,4 +189,30 @@ defmodule LibraryLendingApi.Lending do
       end
     end)
   end
+
+  def record_fine_payment(%User{id: user_id}, loan_id) do
+    Repo.transaction(fn ->
+      case get_user_loan_for_update(user_id, loan_id) do
+        nil ->
+          Repo.rollback(:loan_not_found)
+
+        %Loan{status: "returned", fine_cents: cents, fine_paid_at: nil} = loan
+        when cents > 0 ->
+          paid_at = DateTime.utc_now() |> DateTime.truncate(:second)
+
+          case loan
+               |> Ecto.Changeset.change(fine_paid_at: paid_at)
+               |> Repo.update() do
+            {:ok, paid_loan} -> paid_loan
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
+
+        %Loan{fine_paid_at: %DateTime{}} ->
+          Repo.rollback(:fine_already_paid)
+
+        %Loan{} ->
+          Repo.rollback(:no_payable_fine)
+      end
+    end)
+  end
 end

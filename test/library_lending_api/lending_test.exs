@@ -132,6 +132,11 @@ defmodule LibraryLendingApi.LendingTest do
     updated_book = Catalog.get_book(book.id)
 
     assert updated_book.available_copies == 1
+    assert returned_loan.fine_cents == 0
+
+    assert {:error, :no_payable_fine} = Lending.record_fine_payment(user, loan.id)
+
+    assert LibraryLendingApi.Repo.reload!(loan).fine_paid_at == nil
   end
 
   test "reserve_book/2 saves a reservation without changing inventory" do
@@ -253,5 +258,58 @@ defmodule LibraryLendingApi.LendingTest do
     assert {:ok, _returned_loan} = Lending.return_book(user, loan.id)
     assert Map.fetch!(Repo.reload!(loan), :fine_cents) == 400
     assert Repo.reload!(book).available_copies == 1
+  end
+
+  test "record_fine_payment/2 marks an overdue fine paid without changing the amount" do
+    alias LibraryLendingApi.Repo
+
+    assert {:ok, user} =
+             Accounts.register_user(%{
+               name: "Dinesh",
+               email: "dinesh@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: " Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, loan} = Lending.borrow_book(user, book.id)
+    assert Repo.reload!(book).available_copies == 0
+
+    due_at =
+      DateTime.utc_now()
+      |> DateTime.truncate(:second)
+      |> DateTime.add(-90_000, :second)
+
+    loan = loan |> Ecto.Changeset.change(due_at: due_at) |> Repo.update!()
+
+    assert {:ok, returned_loan} = Lending.return_book(user, loan.id)
+    assert returned_loan.fine_cents == 400
+
+    assert {:ok, paid_loan} = Lending.record_fine_payment(user, loan.id)
+    assert {:ok, %DateTime{} = paid_at} = Map.fetch(paid_loan, :fine_paid_at)
+
+    saved_loan = Repo.reload!(loan)
+    assert saved_loan.fine_paid_at == paid_at
+    assert saved_loan.fine_cents == 400
+
+    original_paid_at = DateTime.add(paid_at, -60, :second)
+
+    saved_loan
+    |> Ecto.Changeset.change(fine_paid_at: original_paid_at)
+    |> Repo.update!()
+
+    assert {:error, :fine_already_paid} = Lending.record_fine_payment(user, loan.id)
+
+    reloaded_loan = Repo.reload!(loan)
+
+    assert reloaded_loan.fine_paid_at == original_paid_at
+
+    assert reloaded_loan.fine_cents == 400
   end
 end

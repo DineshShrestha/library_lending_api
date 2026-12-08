@@ -11,7 +11,7 @@ defmodule LibraryLendingApi.Lending.Loan do
     field :due_at, :utc_datetime
     field :returned_at, :utc_datetime
     field :fine_cents, :integer, default: 0
-
+    field :fine_paid_at, :utc_datetime
     belongs_to :user, User
     belongs_to :book, Book
 
