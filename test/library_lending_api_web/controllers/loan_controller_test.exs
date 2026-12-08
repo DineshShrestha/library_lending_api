@@ -153,6 +153,7 @@ defmodule LibraryLendingApiWeb.LoanControllerTest do
            } = json_response(conn, 200)
 
     assert returned_loan_id == loan.id
+    assert json_response(conn, 200)["data"]["fine_cents"] == 0
   end
 
   test "POST /api/loans/:id/return includes the overdue fine", %{conn: conn} do
