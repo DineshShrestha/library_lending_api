@@ -312,4 +312,45 @@ defmodule LibraryLendingApi.LendingTest do
 
     assert reloaded_loan.fine_cents == 400
   end
+
+  test "list_overdue_loans/1 returns only active loans past their deadline" do
+    alias LibraryLendingApi.Repo
+    now = ~U[2026-12-10 13:00:00Z]
+    earlier = ~U[2026-12-10 12:00:00Z]
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 3
+             })
+
+    borrow_with_deadline = fn email, due_at ->
+      assert {:ok, user} =
+               Accounts.register_user(%{
+                 name: "Test Reader",
+                 email: email,
+                 password: "password123"
+               })
+
+      assert {:ok, loan} = Lending.borrow_book(user, book.id)
+      loan = loan |> Ecto.Changeset.change(due_at: due_at) |> Repo.update!()
+      {user, loan}
+    end
+
+    {_user, overdue} = borrow_with_deadline.("late@example.com", earlier)
+    {_user, _due_now} = borrow_with_deadline.("due@example.com", now)
+    {user, returned} = borrow_with_deadline.("returned@example.com", earlier)
+    assert {:ok, _loan} = Lending.return_book(user, returned.id)
+
+    result = Lending.list_overdue_loans(now)
+    assert Enum.map(result, & &1.id) == [overdue.id]
+    [loan] = Repo.preload(result, [:user, :book])
+
+    assert {:ok, draft} = 
+      LibraryLendingApi.Lending.OverdueReminder.build(loan, loan.user.email, loan.book.title, now)
+
+      assert draft.to == "late@example.com"
+  end
 end

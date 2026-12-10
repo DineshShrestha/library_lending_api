@@ -215,4 +215,13 @@ defmodule LibraryLendingApi.Lending do
       end
     end)
   end
+
+  def list_overdue_loans(%DateTime{} = now) do
+    query =
+      from loan in Loan,
+        where: loan.status == "active" and loan.due_at < ^now,
+        order_by: [asc: loan.id]
+
+    Repo.all(query)
+  end
 end
