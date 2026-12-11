@@ -224,4 +224,21 @@ defmodule LibraryLendingApi.Lending do
 
     Repo.all(query)
   end
+
+  def list_overdue_reminder_drafts(now) do
+    loans = list_overdue_loans(now)
+    loans = Repo.preload(loans, [:user, :book])
+
+    Enum.flat_map(loans, fn loan ->
+      case LibraryLendingApi.Lending.OverdueReminder.build(
+             loan,
+             loan.user.email,
+             loan.book.title,
+             now
+           ) do
+        {:ok, draft} -> [draft]
+        :skip -> []
+      end
+    end)
+  end
 end

@@ -346,11 +346,25 @@ defmodule LibraryLendingApi.LendingTest do
 
     result = Lending.list_overdue_loans(now)
     assert Enum.map(result, & &1.id) == [overdue.id]
+
+    assert [%{to: "late@example.com"}] =
+             Lending.list_overdue_reminder_drafts(now)
+
     [loan] = Repo.preload(result, [:user, :book])
 
-    assert {:ok, draft} = 
-      LibraryLendingApi.Lending.OverdueReminder.build(loan, loan.user.email, loan.book.title, now)
+    assert {:ok, draft} =
+             LibraryLendingApi.Lending.OverdueReminder.build(
+               loan,
+               loan.user.email,
+               loan.book.title,
+               now
+             )
 
-      assert draft.to == "late@example.com"
+    assert draft.to == "late@example.com"
+  end
+
+  test "list_overdue_reminder_drafts/1 returns an empty list when no loans are overdue" do
+    now = ~U[2026-12-10 13:00:00Z]
+    assert LibraryLendingApi.Lending.list_overdue_reminder_drafts(now) == []
   end
 end
