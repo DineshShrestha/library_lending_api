@@ -420,40 +420,40 @@ defmodule LibraryLendingApi.LendingTest do
                total_copies: 1
              })
 
-      assert {:ok, user} =
-               Accounts.register_user(%{
-                 name: "Test Reader",
-                 email: "reader@example.com",
-                 password: "password123"
-               })
+    assert {:ok, user} =
+             Accounts.register_user(%{
+               name: "Test Reader",
+               email: "reader@example.com",
+               password: "password123"
+             })
 
-      assert {:ok, loan1} = Lending.borrow_book(user, first_book.id)
-      assert {:ok, loan2} = Lending.borrow_book(user, second_book.id)
+    assert {:ok, loan1} = Lending.borrow_book(user, first_book.id)
+    assert {:ok, loan2} = Lending.borrow_book(user, second_book.id)
 
-      due_at = ~U[2026-12-10 12:00:00Z]
+    due_at = ~U[2026-12-10 12:00:00Z]
 
-      for loan <- [loan1, loan2] do
-        loan
-        |> Ecto.Changeset.change(due_at: due_at)
-        |> Repo.update!()
-      end
+    for loan <- [loan1, loan2] do
+      loan
+      |> Ecto.Changeset.change(due_at: due_at)
+      |> Repo.update!()
+    end
 
     first_run = ~U[2026-12-10 13:00:00Z]
     second_run = ~U[2026-12-10 14:00:00Z]
     assert length(Lending.list_overdue_loans(first_run)) == 2
     assert Lending.record_overdue_reminders(first_run) == 2
-    snapshot = fn -> 
-        LibraryLendingApi.Lending.OverdueReminderRecord
-        |> Repo.all()
-        |> Enum.sort_by(& &1.loan_id)
-        |> Enum.map(&{&1.id, &1.loan_id, &1.inserted_at, &1.updated_at})
 
-    
+    snapshot = fn ->
+      LibraryLendingApi.Lending.OverdueReminderRecord
+      |> Repo.all()
+      |> Enum.sort_by(& &1.loan_id)
+      |> Enum.map(&{&1.id, &1.loan_id, &1.inserted_at, &1.updated_at})
     end
+
     before_rerun = snapshot.()
     assert Enum.map(before_rerun, &elem(&1, 1)) == Enum.sort([loan1.id, loan2.id])
 
-assert Lending.record_overdue_reminders(second_run) == 0
-assert snapshot.() == before_rerun
+    assert Lending.record_overdue_reminders(second_run) == 0
+    assert snapshot.() == before_rerun
   end
 end
