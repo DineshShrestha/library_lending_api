@@ -367,4 +367,93 @@ defmodule LibraryLendingApi.LendingTest do
     now = ~U[2026-12-10 13:00:00Z]
     assert LibraryLendingApi.Lending.list_overdue_reminder_drafts(now) == []
   end
+
+  test "rejects duplicate overdue reminder record for the same name loan" do
+    alias LibraryLendingApi.Lending.OverdueReminderRecord
+    alias LibraryLendingApi.Repo
+
+    assert {:ok, user} =
+             Accounts.register_user(%{
+               name: "Dinesh",
+               email: "dinesh@example.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: " Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, loan} = Lending.borrow_book(user, book.id)
+
+    insert_record = fn ->
+      %OverdueReminderRecord{}
+      |> OverdueReminderRecord.changeset(%{loan_id: loan.id})
+      |> Repo.insert()
+    end
+
+    assert {:ok, _record} = insert_record.()
+    assert {:error, changeset} = insert_record.()
+    assert {_, opts} = changeset.errors[:loan_id]
+    assert opts[:constraint] == :unique
+  end
+
+  test "record_overdue_reminders/1 records each loan only once" do
+    alias LibraryLendingApi.Repo
+
+    assert {:ok, first_book} =
+             Catalog.create_book(%{
+               title: "Elixir in action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, second_book} =
+             Catalog.create_book(%{
+               title: "Programming Phoenix",
+               author: "Chris McCord",
+               isbn: "9781680502268",
+               total_copies: 1
+             })
+
+      assert {:ok, user} =
+               Accounts.register_user(%{
+                 name: "Test Reader",
+                 email: "reader@example.com",
+                 password: "password123"
+               })
+
+      assert {:ok, loan1} = Lending.borrow_book(user, first_book.id)
+      assert {:ok, loan2} = Lending.borrow_book(user, second_book.id)
+
+      due_at = ~U[2026-12-10 12:00:00Z]
+
+      for loan <- [loan1, loan2] do
+        loan
+        |> Ecto.Changeset.change(due_at: due_at)
+        |> Repo.update!()
+      end
+
+    first_run = ~U[2026-12-10 13:00:00Z]
+    second_run = ~U[2026-12-10 14:00:00Z]
+    assert length(Lending.list_overdue_loans(first_run)) == 2
+    assert Lending.record_overdue_reminders(first_run) == 2
+    snapshot = fn -> 
+        LibraryLendingApi.Lending.OverdueReminderRecord
+        |> Repo.all()
+        |> Enum.sort_by(& &1.loan_id)
+        |> Enum.map(&{&1.id, &1.loan_id, &1.inserted_at, &1.updated_at})
+
+    
+    end
+    before_rerun = snapshot.()
+    assert Enum.map(before_rerun, &elem(&1, 1)) == Enum.sort([loan1.id, loan2.id])
+
+assert Lending.record_overdue_reminders(second_run) == 0
+assert snapshot.() == before_rerun
+  end
 end

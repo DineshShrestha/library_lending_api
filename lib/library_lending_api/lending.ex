@@ -241,4 +241,21 @@ defmodule LibraryLendingApi.Lending do
       end
     end)
   end
+
+  def record_overdue_reminders(now) do
+    timestamp = DateTime.truncate(now, :second)
+
+    rows =
+      Enum.map(list_overdue_loans(now), fn loan ->
+        %{loan_id: loan.id, inserted_at: timestamp, updated_at: timestamp}
+      end)
+
+    {inserted, _} =
+      Repo.insert_all(LibraryLendingApi.Lending.OverdueReminderRecord, rows,
+        on_conflict: :nothing,
+        conflict_target: :loan_id
+      )
+
+    inserted
+  end
 end
