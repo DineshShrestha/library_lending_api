@@ -38,3 +38,13 @@ curl -i http://localhost:4000/api/reservations \
 ```
 
 The first request returns **201 Created** with the reservation ID, book ID, and member ID. The second returns **409 Conflict** with `"You already reserved this book"`. Reserving does not change available copies.
+
+## Overdue reminder dry run
+
+With local PostgreSQL running, verify the dry run:
+
+```sh
+mix test test/library_lending_api/lending_test.exs:404
+```
+
+The test creates two overdue loans for one borrower. The first run records two reminders. A later run inserts zero and leaves the original records unchanged. No email is sent.
