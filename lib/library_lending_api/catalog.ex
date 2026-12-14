@@ -14,6 +14,16 @@ defmodule LibraryLendingApi.Catalog do
     |> Repo.all()
   end
 
+  def search_books(term) do
+    pattern = "%#{term}%"
+
+    from(book in Book,
+      where: ilike(book.title, ^pattern) or ilike(book.author, ^pattern),
+      select: book.title
+    )
+    |> Repo.all()
+  end
+
   def get_book(id) do
     from(book in Book, order_by: [asc: book.id])
     |> Repo.get(id)

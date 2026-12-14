@@ -45,4 +45,33 @@ defmodule LibraryLendingApi.CatalogTest do
 
     assert "has already been taken" in errors_on(changeset).isbn
   end
+
+  test "search_books/1 matches title or author regardless of case" do
+    assert {:ok, _} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    assert {:ok, _} =
+             Catalog.create_book(%{
+               title: "Programming Phoenix",
+               author: "Elixir Team",
+               isbn: "9781680502268",
+               total_copies: 1
+             })
+
+    assert {:ok, _} =
+             Catalog.create_book(%{
+               title: "Designing Data-Intensive Applications",
+               author: "Martin Kleppmann",
+               isbn: "9781449373320",
+               total_copies: 1
+             })
+
+    assert Enum.sort(Catalog.search_books("eLiXiR")) ==
+             ["Elixir in Action", "Programming Phoenix"]
+  end
 end
