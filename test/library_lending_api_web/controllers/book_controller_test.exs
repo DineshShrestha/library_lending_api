@@ -147,4 +147,44 @@ defmodule LibraryLendingApiWeb.BookControllerTest do
     assert %{"errors" => %{"detail" => "Search query is required"}} =
              build_conn() |> get("/api/books/search?q=%20%20") |> json_response(400)
   end
+
+  test "GET /api/books returns page 2 when pagination is requested", %{conn: conn} do
+    books =
+      for {title, isbn} <- [
+            {"Zebra", "9781617295027"},
+            {"Mango", "9781680502268"},
+            {"Apple", "9781449373320"}
+          ] do
+        assert {:ok, book} =
+                 Catalog.create_book(%{
+                   title: title,
+                   author: "Test Author",
+                   isbn: isbn,
+                   total_copies: 1
+                 })
+
+        book
+      end
+
+    [_, _, apple] = books
+    apple_id = apple.id
+
+    conn = get(conn, "/api/books?page=2&page_size=2")
+
+    assert %{"data" => [%{"id" => ^apple_id, "title" => "Apple"}]} = json_response(conn, 200)
+  end
+
+  test "GET /api/books rejects invalid pagination" do
+    for query <- [
+          "page=2",
+          "page=2oops&page_size=2",
+          "page=0&page_size=2",
+          "page=1&page_size=101"
+        ] do
+      conn = get(build_conn(), "/api/books?#{query}")
+
+      assert %{"errors" => %{"detail" => "Invalid pagination parameters"}} =
+               json_response(conn, 400)
+    end
+  end
 end

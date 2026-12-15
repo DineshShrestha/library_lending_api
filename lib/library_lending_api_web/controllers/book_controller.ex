@@ -40,9 +40,49 @@ defmodule LibraryLendingApiWeb.BookController do
     })
   end
 
-  def index(conn, _params) do
-    books = Catalog.list_books()
+  # def index(conn, _params) do
+  #   books = Catalog.list_books()
 
+  #   data =
+  #     Enum.map(books, fn book ->
+  #       %{
+  #         id: book.id,
+  #         title: book.title,
+  #         author: book.author,
+  #         isbn: book.isbn,
+  #         total_copies: book.total_copies
+  #       }
+  #     end)
+
+  #   json(conn, %{data: data})
+  # end
+
+  def index(conn, params) do
+    case {params["page"], params["page_size"]} do
+      {nil, nil} ->
+        render_books(conn, Catalog.list_books())
+
+      {page, size} when is_binary(page) and is_binary(size) ->
+        with {page_number, ""} when page_number in 1..1_000_000 <- Integer.parse(page),
+             {page_size, ""} when page_size in 1..100 <- Integer.parse(size) do
+          books = Catalog.list_books(page: page_number, page_size: page_size)
+          render_books(conn, books)
+        else
+          _ -> invalid_pagination(conn)
+        end
+
+      _ ->
+        invalid_pagination(conn)
+    end
+  end
+
+  defp invalid_pagination(conn) do
+    conn
+    |> put_status(:bad_request)
+    |> json(%{errors: %{detail: "Invalid pagination parameters"}})
+  end
+
+  defp render_books(conn, books) do
     data =
       Enum.map(books, fn book ->
         %{

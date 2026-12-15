@@ -14,6 +14,20 @@ defmodule LibraryLendingApi.Catalog do
     |> Repo.all()
   end
 
+  def list_books(opts) do
+    page = Keyword.fetch!(opts, :page)
+    page_size = Keyword.fetch!(opts, :page_size)
+
+    skip = (page - 1) * page_size
+
+    from(book in Book,
+      order_by: [asc: book.id],
+      offset: ^skip,
+      limit: ^page_size
+    )
+    |> Repo.all()
+  end
+
   def search_books(term) do
     pattern = "%#{term}%"
 

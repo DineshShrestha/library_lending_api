@@ -74,4 +74,22 @@ defmodule LibraryLendingApi.CatalogTest do
     assert Enum.sort(Catalog.search_books("eLiXiR")) ==
              ["Elixir in Action", "Programming Phoenix"]
   end
+
+  test "list_books/1 returns page 2 ordered by id" do
+    for {title, isbn} <- [
+          {"Zebra", "9781617295027"},
+          {"Mango", "9781680502268"},
+          {"Apple", "9781449373320"}
+        ] do
+      assert {:ok, _book} =
+               Catalog.create_book(%{
+                 title: title,
+                 author: "Test Author",
+                 isbn: isbn,
+                 total_copies: 1
+               })
+    end
+
+    assert [%{title: "Apple"}] = Catalog.list_books(page: 2, page_size: 2)
+  end
 end
