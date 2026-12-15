@@ -16,6 +16,7 @@ defmodule LibraryLendingApiWeb.Router do
 
     post "/books", BookController, :create
     get "/books", BookController, :index
+    get "/books/search", BookController, :search
     get "/books/:id", BookController, :show
     delete "/books/:id", BookController, :delete
 

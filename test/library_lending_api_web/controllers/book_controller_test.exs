@@ -126,4 +126,25 @@ defmodule LibraryLendingApiWeb.BookControllerTest do
              }
            } = json_response(conn, 404)
   end
+
+  test "GET /api/books/search returns matching titles", %{conn: conn} do
+    assert {:ok, _book} =
+             Catalog.create_book(%{
+               title: "Programming Phoenix",
+               author: "Elixir Team",
+               isbn: "9781680502268",
+               total_copies: 1
+             })
+
+    conn = get(conn, "/api/books/search?q=eLiXiR")
+    assert json_response(conn, 200) == %{"data" => ["Programming Phoenix"]}
+  end
+
+  test "GET /api/books/search rejects missing or blank q", %{conn: conn} do
+    assert %{"errors" => %{"detail" => "Search query is required"}} =
+             conn |> get("/api/books/search") |> json_response(400)
+
+    assert %{"errors" => %{"detail" => "Search query is required"}} =
+             build_conn() |> get("/api/books/search?q=%20%20") |> json_response(400)
+  end
 end

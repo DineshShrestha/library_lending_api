@@ -57,6 +57,18 @@ defmodule LibraryLendingApiWeb.BookController do
     json(conn, %{data: data})
   end
 
+  def search(conn, params) do
+    with term when is_binary(term) <- params["q"],
+         trimmed when trimmed != "" <- String.trim(term) do
+      json(conn, %{data: Catalog.search_books(trimmed)})
+    else
+      _ ->
+        conn
+        |> put_status(:bad_request)
+        |> json(%{errors: %{detail: "Search query is required"}})
+    end
+  end
+
   def show(conn, %{"id" => id}) do
     case Catalog.get_book(id) do
       nil ->
