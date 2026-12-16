@@ -1,6 +1,7 @@
 defmodule LibraryLendingApiWeb.BookControllerTest do
   use LibraryLendingApiWeb.ConnCase
   alias LibraryLendingApi.Catalog
+  alias LibraryLendingApi.{Accounts, Repo}
 
   test "POST /api/books creates a book", %{conn: conn} do
     params = %{
@@ -111,14 +112,14 @@ defmodule LibraryLendingApiWeb.BookControllerTest do
         total_copies: 3
       })
 
-    conn = delete(conn, ~p"/api/books/#{book.id}")
+    conn = conn |> sign_in_librarian() |> delete(~p"/api/books/#{book.id}")
 
     assert response(conn, 204) == ""
     assert Catalog.get_book(book.id) == nil
   end
 
   test "DELETE /api/books/:id returns 404 when the book does not exist", %{conn: conn} do
-    conn = delete(conn, ~p"/api/books/999999")
+    conn = conn |> sign_in_librarian() |> delete(~p"/api/books/999999")
 
     assert %{
              "errors" => %{
@@ -186,5 +187,75 @@ defmodule LibraryLendingApiWeb.BookControllerTest do
       assert %{"errors" => %{"detail" => "Invalid pagination parameters"}} =
                json_response(conn, 400)
     end
+  end
+
+  defp sign_in_librarian(conn) do
+    {:ok, user} =
+      Accounts.register_user(%{
+        name: "Test Libraria",
+        email: "librarian@example.com",
+        password: "password123"
+      })
+
+    librarian = user |> Ecto.Changeset.change(role: "librarian") |> Repo.update!()
+
+    token =
+      librarian |> Accounts.generate_user_session_token() |> Base.url_encode64(padding: false)
+
+    put_req_header(conn, "authorization", "Bearer #{token}")
+  end
+
+  test "DELETE /api/books/:id forbids members and preserves the book", %{conn: conn} do
+    assert {:ok, member} =
+             Accounts.register_user(%{
+               name: "Test Member",
+               email: "member@exmaple.com",
+               password: "password123"
+             })
+
+    assert {:ok, book} =
+             Catalog.create_book(%{
+               title: "Elixir in Action",
+               author: "Sasa Juric",
+               isbn: "9781617295027",
+               total_copies: 1
+             })
+
+    token = member |> Accounts.generate_user_session_token() |> Base.url_encode64(padding: false)
+
+    conn =
+      conn
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> delete(~p"/api/books/#{book.id}")
+
+    assert %{"errors" => %{"detail" => "Forbidden"}} = json_response(conn, 403)
+    assert Catalog.get_book(book.id).id == book.id
+  end
+
+  test "DELETE /api/books/:id returns 403 for a member and preserves the book", %{conn: conn} do
+    {:ok, member} =
+      Accounts.register_user(%{
+        name: "Member",
+        email: "member@example.com",
+        password: "password123"
+      })
+
+    {:ok, book} =
+      Catalog.create_book(%{
+        title: "Elixir in action",
+        author: "Sasa Juric",
+        isbn: "9781617295027",
+        total_copies: 1
+      })
+
+    token = member |> Accounts.generate_user_session_token() |> Base.url_encode64(padding: false)
+
+    conn =
+      conn
+      |> put_req_header("authorization", "Bearer #{token}")
+      |> delete(~p"/api/books/#{book.id}")
+
+    assert %{"errors" => %{"detail" => "Forbidden"}} = json_response(conn, 403)
+    assert Catalog.get_book(book.id) != nil
   end
 end

@@ -9,6 +9,10 @@ defmodule LibraryLendingApiWeb.Router do
     plug LibraryLendingApiWeb.Plugs.AuthenticateUser
   end
 
+  pipeline :librarian_api do
+    plug LibraryLendingApiWeb.Plugs.RequireLibrarian
+  end
+
   scope "/api", LibraryLendingApiWeb do
     pipe_through :api
 
@@ -18,7 +22,6 @@ defmodule LibraryLendingApiWeb.Router do
     get "/books", BookController, :index
     get "/books/search", BookController, :search
     get "/books/:id", BookController, :show
-    delete "/books/:id", BookController, :delete
 
     post "/auth/register", AuthController, :create
     post "/auth/login", AuthController, :login
@@ -33,5 +36,11 @@ defmodule LibraryLendingApiWeb.Router do
     post "/loans/:id/return", LoanController, :return_book
 
     post "/reservations", ReservationController, :create
+  end
+
+  scope "/api", LibraryLendingApiWeb do
+    pipe_through [:api, :authenticated_api, :librarian_api]
+
+    delete "/books/:id", BookController, :delete
   end
 end
