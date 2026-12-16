@@ -48,3 +48,10 @@ mix test test/library_lending_api/lending_test.exs:404
 ```
 
 The test creates two overdue loans for one borrower. The first run records two reminders. A later run inserts zero and leaves the original records unchanged. No email is sent.
+
+
+## Search, pagination, and permissions
+
+- `GET /api/books/search?q=Demo%20Book` matches by title or author, regardless of case, and returns title strings under `data`. Missing or blank `q` returns `400`.
+- `GET /api/books?page=1&page_size=2` returns up to two full book records in ID order. Use the book ID to borrow. Without pagination parameters, `GET /api/books` lists all books.
+- `DELETE /api/books/:id` requires a signed-in librarian. Requests without a token return `401`; signed-in members receive `403` and the book is not deleted.
